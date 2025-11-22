@@ -12,12 +12,13 @@
 #include "jpegrw.h"
 #include <math.h>
 #include <sys/wait.h>
+#include <pthread.h>
 
 // local routines
 static int iteration_to_color( int i, int max );
 static int iterations_at_point( double x, double y, int max );
 static void compute_image( imgRawImage *img, double xmin, double xmax,
-									double ymin, double ymax, int max );
+									double ymin, double ymax, int max, int num_threads );
 static void show_help();
 
 
@@ -37,11 +38,12 @@ int main( int argc, char *argv[] )
 	int    max = 1000;
 	double scale_factor = 0.85;
 	int num_processes = 4; // default to 4 processes unless otherwise specified
+	int num_threads = 4; // default to 4 threads unless otherwise specified
 
 	// For each command line argument given,
 	// override the appropriate configuration value.
 
-	while((c = getopt(argc,argv,"x:y:s:W:H:m:o:p:h"))!=-1) {
+	while((c = getopt(argc,argv,"x:y:s:W:H:m:o:p:t:h"))!=-1) {
 		switch(c) 
 		{
 			case 'x':
@@ -67,6 +69,9 @@ int main( int argc, char *argv[] )
 				break;
 			case 'p':
 				num_processes = atoi(optarg); // handle process argument
+				break;
+			case 't':
+				num_threads = atoi(optarg);
 				break;
 			case 'h':
 				show_help();
@@ -160,7 +165,7 @@ Compute an entire Mandelbrot image, writing each point to the given bitmap.
 Scale the image to the range (xmin-xmax,ymin-ymax), limiting iterations to "max"
 */
 
-void compute_image(imgRawImage* img, double xmin, double xmax, double ymin, double ymax, int max )
+void compute_image(imgRawImage* img, double xmin, double xmax, double ymin, double ymax, int max, int num_threads )
 {
 	int i,j;
 
