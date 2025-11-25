@@ -19,14 +19,16 @@ static int iteration_to_color( int i, int max );
 static int iterations_at_point( double x, double y, int max );
 static void compute_image( imgRawImage *img, double xmin, double xmax,
 									double ymin, double ymax, int max, int num_threads );
-static void* compute_image_thread(void *arg);
+void* compute_image_thread(void *arg);
 static void show_help();
 
-typedef struct 
+typedef struct // declare struct to store thread data
 {
 	imgRawImage *img;
 	double xmax;
 	double xmin;
+	double ymin;
+	double ymax;
 	int max;
 	int start_row;
 	int end_row;
@@ -82,7 +84,7 @@ int main( int argc, char *argv[] )
 				num_processes = atoi(optarg); // handle process argument
 				break;
 			case 't':
-				num_threads = atoi(optarg);
+				num_threads = atoi(optarg); // handle thread argument
 				break;
 			case 'h':
 				show_help();
@@ -123,7 +125,7 @@ int main( int argc, char *argv[] )
 			setImageCOLOR(img,0);
 		
 			// Compute the Mandelbrot image
-			compute_image(img,xcenter-scale_update/2,xcenter+scale_update/2,ycenter-yscale/2,ycenter+yscale/2,max);
+			compute_image(img,xcenter-scale_update/2,xcenter+scale_update/2,ycenter-yscale/2,ycenter+yscale/2,max, num_threads);
 		
 			// Save the image in the stated file.
 			storeJpegImageFile(img,new_outfile);
@@ -142,7 +144,27 @@ int main( int argc, char *argv[] )
 	return 0;
 }
 
+void* compute_image_thread(void *arg)
+{
+	ThreadData *data = (ThreadData *)arg;
+	imgRawImage *img = data->img;
 
+	int width = img->width;
+	int height = img->height;
+
+	for(int j = data->start_row; j < data->end_row; j++)
+	{
+		for(int i=0; i<width; i++)
+		{
+			double x = data->xmin + i * (data->xmax - data->xmin) / width;
+			double y = data->ymin + j * (data->ymax - data->ymin) / height;
+
+			int iters = iterations_at_point(x,y,data->max);
+			setPixelCOLOR(img, i, j, iteration_to_color(iters, data->max));
+		}
+	}
+	return NULL;
+}
 
 
 /*
@@ -183,29 +205,78 @@ void compute_image(imgRawImage* img, double xmin, double xmax, double ymin, doub
 	int width = img->width;
 	int height = img->height;
 
+	if(num_threads < 1)
+	{
+		num_threads = 1;
+	}
+	if(num_threads > 20)
+	{
+		num_threads = 20;
+	}
+	if(num_threads > height)
+	{
+		num_threads = height; // can't have more threads than rows
+	}
 	// For every pixel in the image...
+	// use original function if only one thread
+	if(num_threads == 1)
+	{
+		for(j=0;j<height;j++) 
+		{
 
-	for(j=0;j<height;j++) {
+			for(i=0;i<width;i++) 
+			{
+				// Determine the point in x,y space for that pixel.
+				double x = xmin + i*(xmax-xmin)/width;
+				double y = ymin + j*(ymax-ymin)/height;
 
-		for(i=0;i<width;i++) {
+				// Compute the iterations at that point.
+				int iters = iterations_at_point(x,y,max);
 
-			// Determine the point in x,y space for that pixel.
-			double x = xmin + i*(xmax-xmin)/width;
-			double y = ymin + j*(ymax-ymin)/height;
-
-			// Compute the iterations at that point.
-			int iters = iterations_at_point(x,y,max);
-
-			// Set the pixel in the bitmap.
-			setPixelCOLOR(img,i,j,iteration_to_color(iters,max));
+				// Set the pixel in the bitmap.
+				setPixelCOLOR(img,i,j,iteration_to_color(iters,max));
+			}
 		}
+		return;
+	}
+	
+	//multithreading
+	pthread_t threads[20]; // max 20 threads
+	ThreadData tdata[20];
+
+	//calculate # of rows for each thread
+	int rows_per_thread = height / num_threads;
+	int extra_rows = height % num_threads;
+	int current_row = 0;
+
+	//divide threads
+	for(int t=0; t<num_threads; t++)
+	{
+		int start = current_row;
+		int rows = rows_per_thread + (t < extra_rows ? 1 : 0);
+		int end = start + rows;
+
+		tdata[t].img = img;
+		tdata[t].xmin = xmin;
+		tdata[t].xmax = xmax;
+		tdata[t].ymin = ymin;
+		tdata[t].ymax = ymax;
+		tdata[t].max = max;
+		tdata[t].start_row = start;
+		tdata[t].end_row = end;
+
+	
+		pthread_create(&threads[t], NULL, compute_image_thread, &tdata[t]);
+
+		current_row = end;
+	}
+	//waiting for all threads to finish
+	for(int t = 0; t<num_threads; t++)
+	{
+		pthread_join(threads[t], NULL);
 	}
 }
 
-void* compute_image_thread(void *arg)
-{
-	//TODO:
-}
 
 
 /*
