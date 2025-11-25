@@ -34,3 +34,35 @@ process times \(no args\):
 
 ## Results
 Process times exponentially decreased for both runs. Improvements from 1 to 2 processes were greater without arguments, while overall performance was increased with more processes when more arguments were specified.
+
+## Implementation update - Multi-threading
+Process times \(no args\):
+
+1 process 1 thread:         5m16s
+
+2 processes 2 threads:      1m24s
+
+5 processes 5 threads:      0m36s
+
+10 processes 10 threads:    0m36s
+
+20 processes 20 threads:    0m37s
+
+![alt text](image.png)
+
+Process times \(no args, threads + 4 processes\):
+
+1 thread:       1m34s
+
+2 threads:      0m51s
+
+5 threads:      0m39s
+
+10 threads:     0m34s
+
+20 threads:     0m51s
+
+![alt text](image-1.png)
+
+## Results
+Multi-threading was implemented by splitting the image into horizontal row chunks, and processing each chunk in parallel with each thread computing its own rows. Multi-threading appears to be more effective than multi-processing when it comes to this use case. However, this is due to mandelbrot calculations being considered "embarassingly parallel". The sweet spot for the most optimized calculation time seems to be 10 threads and 4 processes.
