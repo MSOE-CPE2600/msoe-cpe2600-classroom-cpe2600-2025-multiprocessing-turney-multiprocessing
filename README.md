@@ -48,7 +48,8 @@ Process times \(no args\):
 
 20 processes 20 threads:    0m37s
 
-![alt text](image.png)
+<img width="752" height="451" alt="image" src="https://github.com/user-attachments/assets/97200466-4d3e-4c7c-a9ae-57c5a83176a2" />
+
 
 Process times \(no args, threads + 4 processes\):
 
@@ -62,7 +63,8 @@ Process times \(no args, threads + 4 processes\):
 
 20 threads:     0m51s
 
-![alt text](image-1.png)
+<img width="752" height="452" alt="image" src="https://github.com/user-attachments/assets/7c8d3281-02ed-454f-b49a-1f00b887d9a1" />
+
 
 ## Results
 Multi-threading was implemented by splitting the image into horizontal row chunks, and processing each chunk in parallel with each thread computing its own rows. Multi-threading appears to be more effective than multi-processing when it comes to this use case. However, this is due to mandelbrot calculations being considered "embarassingly parallel". The sweet spot for the most optimized calculation time seems to be 10 threads and 4 processes.
